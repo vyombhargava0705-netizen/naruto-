@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ninja RPG</title>
+<style>
+body{
+background:linear-gradient(#111,#222);
+color:white;
+font-family:Arial;
+text-align:center;
+margin:0;
+padding:0;
+}
+.container{padding:20px;}
+button{
+padding:10px;
+margin:6px;
+border:none;
+border-radius:6px;
+font-size:14px;
+}
+select,input{padding:8px;margin:5px;}
+.bar-container{
+width:90%;
+max-width:400px;
+margin:10px auto;
+background:#333;
+border-radius:10px;
+}
+.bar{
+height:20px;
+border-radius:10px;
+transition:width 0.5s;
+}
+.hp{background:red;}
+.chakra{background:blue;}
+.log{
+min-height:50px;
+margin-top:15px;
+}
+.hidden{display:none;}
+</style>
+</head>
+<body>
+
+<div class="container" id="setup">
+<h1>🥷 Ninja RPG</h1>
+<input id="name" placeholder="Enter Ninja Name"><br>
+<select id="village">
+<option>Leaf</option>
+<option>Sand</option>
+<option>Mist</option>
+</select>
+<select id="element">
+<option>Fire</option>
+<option>Water</option>
+<option>Wind</option>
+<option>Earth</option>
+<option>Lightning</option>
+</select><br>
+<button onclick="startGame()">Begin Journey</button>
+<button onclick="loadGame()">Load Save</button>
+</div>
+
+<div class="container hidden" id="game">
+
+<h2 id="playerInfo"></h2>
+
+<div class="bar-container">
+<div id="hpBar" class="bar hp"></div>
+</div>
+
+<div class="bar-container">
+<div id="chakraBar" class="bar chakra"></div>
+</div>
+
+<div id="enemyInfo"></div>
+
+<div>
+<button onclick="basicAttack()">Basic Attack</button>
+<button onclick="useJutsu()">Jutsu</button>
+<button onclick="throwKunai()">Kunai</button>
+<button onclick="usePill()">Soldier Pill</button>
+<button onclick="ultimate()">Ultimate</button>
+</div>
+
+<div style="margin-top:15px;">
+<button onclick="saveGame()">Save</button>
+<button onclick="toggleMusic()">Music</button>
+</div>
+
+<div class="log" id="log"></div>
+
+</div>
+
+<audio id="bgm" loop>
+<source src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_8b9f1f2a6c.mp3">
+</audio>
+
+<script>
+
+let player, enemy;
+let hasUltimate=false;
+let bossPhase=false;
+let musicOn=false;
+
+function startGame(){
+player={
+name:document.getElementById("name").value,
+village:document.getElementById("village").value,
+element:document.getElementById("element").value,
+hp:250,
+maxHp:250,
+chakra:150,
+maxChakra:150,
+level:1,
+exp:0,
+kunai:5,
+pills:3
+};
+spawnEnemy();
+document.getElementById("setup").classList.add("hidden");
+document.getElementById("game").classList.remove("hidden");
+updateUI();
+log("Your ninja journey begins...");
+}
+
+function spawnEnemy(){
+let isBoss = player.level>=5;
+enemy={
+hp:isBoss?500:200+player.level*40,
+maxHp:isBoss?500:200+player.level*40,
+damage:isBoss?40+player.level*5:20+player.level*5,
+boss:isBoss
+};
+bossPhase=false;
+updateEnemyUI();
+}
+
+function updateUI(){
+document.getElementById("playerInfo").innerText=
+`${player.name} | Lv ${player.level} | ${player.element} | ${player.village}`;
+
+document.getElementById("hpBar").style.width=
+(player.hp/player.maxHp*100)+"%";
+
+document.getElementById("chakraBar").style.width=
+(player.chakra/player.maxChakra*100)+"%";
+}
+
+function updateEnemyUI(){
+document.getElementById("enemyInfo").innerText=
+enemy.boss?"🔥 S-Rank Boss Appears!":"Enemy Ninja Lv "+player.level;
+}
+
+function log(text){
+document.getElementById("log").innerText=text;
+}
+
+function basicAttack(){
+enemy.hp-=25;
+enemyTurn("You used a taijutsu strike!");
+}
+
+function useJutsu(){
+if(player.chakra<40){log("Not enough chakra");return;}
+player.chakra-=40;
+enemy.hp-=80;
+enemyTurn("You unleashed elemental jutsu!");
+}
+
+function throwKunai(){
+if(player.kunai<=0){log("No kunai left");return;}
+player.kunai--;
+enemy.hp-=35;
+enemyTurn("Kunai thrown!");
+}
+
+function usePill(){
+if(player.pills<=0){log("No pills left");return;}
+player.pills--;
+player.chakra+=70;
+if(player.chakra>player.maxChakra)player.chakra=player.maxChakra;
+log("Chakra restored!");
+updateUI();
+}
+
+function ultimate(){
+if(!hasUltimate){log("Ultimate not unlocked");return;}
+if(player.chakra<80){log("Not enough chakra");return;}
+player.chakra-=80;
+enemy.hp-=150;
+enemyTurn("🌟 Kekkei Genkai Activated!");
+}
+
+function enemyTurn(actionText){
+if(enemy.hp<=0){
+victory();
+return;
+}
+
+if(enemy.boss && enemy.hp<enemy.maxHp/2 && !bossPhase){
+enemy.damage+=20;
+bossPhase=true;
+log("Boss enters Phase 2!");
+return;
+}
+
+player.hp-=enemy.damage;
+log(actionText+" Enemy strikes back!");
+
+if(player.hp<=0){
+alert("Game Over");
+location.reload();
+}
+updateUI();
+}
+
+function victory(){
+let gained=100+player.level*50;
+player.exp+=gained;
+player.level++;
+player.maxHp+=40;
+player.maxChakra+=30;
+player.hp=player.maxHp;
+player.chakra=player.maxChakra;
+
+if(player.level>=3) hasUltimate=true;
+
+log("Victory! Level Up!");
+spawnEnemy();
+updateUI();
+}
+
+function saveGame(){
+localStorage.setItem("ninjaRPG",JSON.stringify(player));
+alert("Game Saved");
+}
+
+function loadGame(){
+let save=localStorage.getItem("ninjaRPG");
+if(save){
+player=JSON.parse(save);
+hasUltimate=player.level>=3;
+spawnEnemy();
+document.getElementById("setup").classList.add("hidden");
+document.getElementById("game").classList.remove("hidden");
+updateUI();
+}
+}
+
+function toggleMusic(){
+let bgm=document.getElementById("bgm");
+if(!musicOn){bgm.play();musicOn=true;}
+else{bgm.pause();musicOn=false;}
+}
+
+</script>
+
+</body>
+</html>
